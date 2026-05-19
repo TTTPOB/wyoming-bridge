@@ -47,6 +47,18 @@ struct JobStatusResponse {
     error: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct TtsVoicesResponse {
+    pub default_sid: i32,
+    pub voices: Vec<TtsVoiceResponse>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TtsVoiceResponse {
+    pub sid: i32,
+    pub name: String,
+}
+
 #[derive(Debug, Serialize)]
 struct TtsRequest<'a> {
     text: &'a str,
@@ -113,6 +125,16 @@ impl SenseVoiceClient {
             return Err(api_error(response).await);
         }
         Ok(response.bytes().await?.to_vec())
+    }
+
+    pub async fn tts_voices(&self) -> Result<TtsVoicesResponse, SenseVoiceError> {
+        let response = self
+            .http
+            .get(format!("{}/v1/tts/voices", self.base_url))
+            .timeout(self.request_timeout)
+            .send()
+            .await?;
+        parse_json_response(response).await
     }
 
     async fn poll_job(&self, id: &str) -> Result<String, SenseVoiceError> {

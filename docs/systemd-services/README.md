@@ -22,7 +22,7 @@ The bridge does not need speaker or audio device permissions. Home Assistant han
 
 ## Environment
 
-`WYOMING_BRIDGE_TTS_VOICES` accepts one or more voices separated by semicolons:
+By default, the bridge discovers TTS voices from `GET /v1/tts/voices` on the configured SenseVoice HTTP API. To pin or override the list manually, `WYOMING_BRIDGE_TTS_VOICES` accepts one or more voices separated by semicolons:
 
 ```text
 name:language:sid[:speed[:description]]

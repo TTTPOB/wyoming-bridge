@@ -40,7 +40,7 @@ SENSEVOICE_HTTP_HEADERS='Authorization: Bearer token;X-Custom: value' \
   cargo run -- --config config.example.toml
 ```
 
-TTS voices are explicit mappings from Home Assistant voice names to the HTTP API `sid` and `speed` values:
+TTS voices are discovered from `GET /v1/tts/voices` when the HTTP API exposes it. You can still override or pin them with explicit mappings from Home Assistant voice names to the HTTP API `sid` and `speed` values:
 
 ```toml
 [tts]

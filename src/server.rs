@@ -47,18 +47,52 @@ enum HandlerError {
 }
 
 impl AppState {
-    pub fn new(config: Config) -> Result<Self, SenseVoiceError> {
+    pub async fn new(config: Config) -> Result<Self, SenseVoiceError> {
         let sensevoice = SenseVoiceClient::new(
             config.sensevoice_base_url.clone(),
             config.request_timeout,
             config.poll_interval,
             &config.http_headers,
         )?;
+        let config = if config.voices.is_empty() {
+            match sensevoice.tts_voices().await {
+                Ok(tts_voices) => {
+                    let default_voice = tts_voices
+                        .voices
+                        .iter()
+                        .find(|voice| voice.sid == tts_voices.default_sid)
+                        .map(|voice| voice.name.clone());
+                    let voices = tts_voices
+                        .voices
+                        .into_iter()
+                        .map(|voice| crate::config::VoiceConfig {
+                            name: voice.name.clone(),
+                            language: voice_language(&voice.name),
+                            sid: voice.sid,
+                            speed: 1.0,
+                            description: Some(voice.name),
+                        })
+                        .collect();
+                    config.with_discovered_voices(voices, default_voice)
+                }
+                Err(err) => {
+                    warn!(error = %err, "failed to discover TTS voices; TTS will be disabled");
+                    config
+                }
+            }
+        } else {
+            config
+        };
         Ok(Self {
             config: Arc::new(config),
             sensevoice,
         })
     }
+}
+
+fn voice_language(name: &str) -> Option<String> {
+    name.split_once('_')
+        .and_then(|(prefix, _)| prefix.chars().next().map(|language| language.to_string()))
 }
 
 pub async fn serve(state: AppState) -> Result<(), ServerError> {

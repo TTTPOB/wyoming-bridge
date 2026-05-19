@@ -225,6 +225,20 @@ impl Config {
     pub fn tts_enabled(&self) -> bool {
         !self.voices.is_empty()
     }
+
+    pub fn with_discovered_voices(
+        mut self,
+        voices: Vec<VoiceConfig>,
+        default_voice: Option<String>,
+    ) -> Self {
+        if self.voices.is_empty() {
+            self.voices = voices;
+        }
+        if self.default_voice.is_none() {
+            self.default_voice = default_voice;
+        }
+        self
+    }
 }
 
 fn trim_base_url(mut url: String) -> String {

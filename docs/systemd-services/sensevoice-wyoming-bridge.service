@@ -1,0 +1,22 @@
+[Unit]
+Description=SenseVoice Wyoming Bridge
+Documentation=https://github.com
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/wyoming-bridge
+ExecStart=/usr/local/bin/wyoming-bridge
+EnvironmentFile=/etc/wyoming-bridge.env
+Restart=on-failure
+RestartSec=2s
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

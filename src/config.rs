@@ -40,6 +40,13 @@ pub struct Args {
         value_delimiter = ';'
     )]
     pub http_headers: Vec<String>,
+
+    #[arg(
+        long = "tts-voice",
+        env = "WYOMING_BRIDGE_TTS_VOICES",
+        value_delimiter = ';'
+    )]
+    pub tts_voices: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -162,7 +169,8 @@ impl Config {
         let tts_chunk_samples = file.tts_chunk_samples.unwrap_or(16_000);
         let http_headers = build_http_headers(file.http_headers, args.http_headers)?;
         let default_voice = args.default_voice.or(file.tts.default_voice);
-        let voices = file.tts.voices;
+        let mut voices = file.tts.voices;
+        voices.extend(parse_raw_voices(args.tts_voices)?);
 
         validate_voices(&voices, default_voice.as_deref())?;
         if tts_chunk_samples == 0 {
@@ -302,6 +310,44 @@ fn parse_raw_header(raw: &str) -> Result<(String, String), ConfigError> {
     Ok((name.trim().to_string(), value.trim().to_string()))
 }
 
+fn parse_raw_voices(raw_voices: Vec<String>) -> Result<Vec<VoiceConfig>, ConfigError> {
+    raw_voices
+        .into_iter()
+        .map(|raw| {
+            let parts = raw.splitn(5, ':').map(str::trim).collect::<Vec<_>>();
+            if parts.len() < 3 {
+                return Err(ConfigError::Invalid(format!(
+                    "invalid TTS voice {raw:?}; expected 'name:language:sid[:speed[:description]]'"
+                )));
+            }
+            let sid = parts[2].parse::<i32>().map_err(|err| {
+                ConfigError::Invalid(format!("invalid sid in TTS voice {raw:?}: {err}"))
+            })?;
+            let speed = parts
+                .get(3)
+                .filter(|value| !value.is_empty())
+                .map(|value| {
+                    value.parse::<f32>().map_err(|err| {
+                        ConfigError::Invalid(format!("invalid speed in TTS voice {raw:?}: {err}"))
+                    })
+                })
+                .transpose()?
+                .unwrap_or_else(default_tts_speed);
+
+            Ok(VoiceConfig {
+                name: parts[0].to_string(),
+                language: (!parts[1].is_empty()).then(|| parts[1].to_string()),
+                sid,
+                speed,
+                description: parts
+                    .get(4)
+                    .filter(|value| !value.is_empty())
+                    .map(|value| value.to_string()),
+            })
+        })
+        .collect()
+}
+
 fn default_tts_speed() -> f32 {
     1.0
 }
@@ -347,5 +393,16 @@ mod tests {
             name: "X-From-Config".to_string(),
             value: "one".to_string(),
         }));
+    }
+
+    #[test]
+    fn parses_tts_voices_from_env_shape() {
+        let voices =
+            parse_raw_voices(vec!["kokoro-zh:zh:48:1.25:Kokoro Chinese".to_string()]).unwrap();
+        assert_eq!(voices[0].name, "kokoro-zh");
+        assert_eq!(voices[0].language.as_deref(), Some("zh"));
+        assert_eq!(voices[0].sid, 48);
+        assert_eq!(voices[0].speed, 1.25);
+        assert_eq!(voices[0].description.as_deref(), Some("Kokoro Chinese"));
     }
 }

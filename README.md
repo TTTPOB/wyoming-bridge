@@ -55,3 +55,7 @@ description = "Kokoro Chinese"
 ```
 
 If no voices are configured, STT is still advertised and TTS is disabled.
+
+## systemd
+
+Example bridge-only systemd files are in `docs/systemd-services/`. The service uses `DynamicUser=yes` and environment variables; it does not need access to local speaker devices.

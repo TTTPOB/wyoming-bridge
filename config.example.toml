@@ -1,0 +1,19 @@
+listen = "0.0.0.0:10300"
+sensevoice_base_url = "http://127.0.0.1:3000"
+service_name = "SenseVoice Wyoming"
+advertise_mdns = false
+request_timeout_secs = 120
+poll_interval_ms = 250
+max_audio_bytes = 52428800
+max_audio_seconds = 120.0
+tts_chunk_samples = 16000
+
+[tts]
+default_voice = "kokoro-zh"
+
+[[tts.voices]]
+name = "kokoro-zh"
+language = "zh"
+sid = 48
+speed = 1.0
+description = "Kokoro Chinese"

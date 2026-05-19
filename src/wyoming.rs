@@ -153,20 +153,19 @@ pub fn info_event(service_name: &str, voices: &[VoiceConfig]) -> Event {
         .map(|voice| {
             serde_json::json!({
                 "name": voice.name,
-                "description": voice.description.as_deref().unwrap_or(&voice.name),
                 "attribution": {
                     "name": "SenseVoice HTTP API",
                     "url": "https://github.com"
                 },
                 "installed": true,
-                "languages": [
+                "description": voice.description.as_deref().unwrap_or(&voice.name),
+                "version": env!("CARGO_PKG_VERSION"),
+                "languages": [voice.language.as_deref().unwrap_or("zh")],
+                "speakers": [
                     {
-                        "code": voice.language.as_deref().unwrap_or("zh"),
-                        "name": voice.language.as_deref().unwrap_or("zh"),
-                        "native_name": voice.language.as_deref().unwrap_or("zh")
+                        "name": voice.sid.to_string()
                     }
-                ],
-                "speaker": voice.sid.to_string()
+                ]
             })
         })
         .collect();
@@ -182,17 +181,24 @@ pub fn info_event(service_name: &str, voices: &[VoiceConfig]) -> Event {
         serde_json::json!([
             {
                 "name": "SenseVoice",
-                "description": "SenseVoice HTTP API speech-to-text",
                 "attribution": {
                     "name": "SenseVoice HTTP API",
                     "url": "https://github.com"
                 },
                 "installed": true,
-                "languages": [
+                "description": "SenseVoice HTTP API speech-to-text",
+                "version": env!("CARGO_PKG_VERSION"),
+                "models": [
                     {
-                        "code": "auto",
-                        "name": "Automatic",
-                        "native_name": "Automatic"
+                        "name": "SenseVoice",
+                        "attribution": {
+                            "name": "SenseVoice HTTP API",
+                            "url": "https://github.com"
+                        },
+                        "installed": true,
+                        "description": "SenseVoice HTTP API speech-to-text",
+                        "version": env!("CARGO_PKG_VERSION"),
+                        "languages": ["auto"]
                     }
                 ],
                 "supports_transcript_streaming": false
@@ -206,19 +212,13 @@ pub fn info_event(service_name: &str, voices: &[VoiceConfig]) -> Event {
             serde_json::json!([
                 {
                     "name": "SenseVoice TTS",
-                    "description": "SenseVoice HTTP API text-to-speech",
                     "attribution": {
                         "name": "SenseVoice HTTP API",
                         "url": "https://github.com"
                     },
                     "installed": true,
-                    "languages": [
-                        {
-                            "code": "zh",
-                            "name": "Chinese",
-                            "native_name": "Chinese"
-                        }
-                    ],
+                    "description": "SenseVoice HTTP API text-to-speech",
+                    "version": env!("CARGO_PKG_VERSION"),
                     "voices": tts_voices,
                     "supports_synthesize_streaming": false
                 }

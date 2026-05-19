@@ -1,11 +1,12 @@
 use std::time::{Duration, Instant};
 
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::multipart;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tokio::time::sleep;
 
-use crate::config::VoiceConfig;
+use crate::config::{HttpHeaderConfig, VoiceConfig};
 
 #[derive(Clone)]
 pub struct SenseVoiceClient {
@@ -30,6 +31,8 @@ pub enum SenseVoiceError {
     Timeout(Duration),
     #[error("SenseVoice returned an invalid response: {0}")]
     InvalidResponse(String),
+    #[error("invalid HTTP header {name}: {message}")]
+    InvalidHeader { name: String, message: String },
 }
 
 #[derive(Debug, Deserialize)]
@@ -53,13 +56,21 @@ struct TtsRequest<'a> {
 }
 
 impl SenseVoiceClient {
-    pub fn new(base_url: String, request_timeout: Duration, poll_interval: Duration) -> Self {
-        Self {
+    pub fn new(
+        base_url: String,
+        request_timeout: Duration,
+        poll_interval: Duration,
+        headers: &[HttpHeaderConfig],
+    ) -> Result<Self, SenseVoiceError> {
+        let http = reqwest::Client::builder()
+            .default_headers(build_header_map(headers)?)
+            .build()?;
+        Ok(Self {
             base_url,
-            http: reqwest::Client::new(),
+            http,
             request_timeout,
             poll_interval,
-        }
+        })
     }
 
     pub async fn transcribe_wav(&self, wav: Vec<u8>) -> Result<String, SenseVoiceError> {
@@ -138,6 +149,25 @@ impl SenseVoiceClient {
             sleep(self.poll_interval).await;
         }
     }
+}
+
+fn build_header_map(headers: &[HttpHeaderConfig]) -> Result<HeaderMap, SenseVoiceError> {
+    let mut map = HeaderMap::new();
+    for header in headers {
+        let name = HeaderName::from_bytes(header.name.as_bytes()).map_err(|err| {
+            SenseVoiceError::InvalidHeader {
+                name: header.name.clone(),
+                message: err.to_string(),
+            }
+        })?;
+        let value =
+            HeaderValue::from_str(&header.value).map_err(|err| SenseVoiceError::InvalidHeader {
+                name: header.name.clone(),
+                message: err.to_string(),
+            })?;
+        map.insert(name, value);
+    }
+    Ok(map)
 }
 
 async fn parse_json_response<T>(response: reqwest::Response) -> Result<T, SenseVoiceError>

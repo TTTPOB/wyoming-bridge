@@ -8,6 +8,11 @@ max_audio_bytes = 52428800
 max_audio_seconds = 120.0
 tts_chunk_samples = 16000
 
+[http_headers]
+# Authorization = "Bearer token"
+# CF-Access-Client-Id = "client-id"
+# CF-Access-Client-Secret = "client-secret"
+
 [tts]
 default_voice = "kokoro-zh"
 

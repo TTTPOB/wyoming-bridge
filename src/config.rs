@@ -1,5 +1,5 @@
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fs,
     net::{IpAddr, Ipv4Addr, SocketAddr},
     path::PathBuf,
@@ -33,6 +33,13 @@ pub struct Args {
 
     #[arg(long, env = "WYOMING_BRIDGE_DEFAULT_VOICE")]
     pub default_voice: Option<String>,
+
+    #[arg(
+        long = "http-header",
+        env = "SENSEVOICE_HTTP_HEADERS",
+        value_delimiter = ';'
+    )]
+    pub http_headers: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -48,8 +55,15 @@ pub struct Config {
     pub max_audio_bytes: usize,
     pub max_audio_seconds: f32,
     pub tts_chunk_samples: usize,
+    pub http_headers: Vec<HttpHeaderConfig>,
     pub default_voice: Option<String>,
     pub voices: Vec<VoiceConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct HttpHeaderConfig {
+    pub name: String,
+    pub value: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -78,6 +92,7 @@ struct FileConfig {
     max_audio_bytes: Option<usize>,
     max_audio_seconds: Option<f32>,
     tts_chunk_samples: Option<usize>,
+    http_headers: BTreeMap<String, String>,
     tts: TtsConfig,
 }
 
@@ -145,6 +160,7 @@ impl Config {
         let max_audio_bytes = file.max_audio_bytes.unwrap_or(50 * 1024 * 1024);
         let max_audio_seconds = file.max_audio_seconds.unwrap_or(120.0);
         let tts_chunk_samples = file.tts_chunk_samples.unwrap_or(16_000);
+        let http_headers = build_http_headers(file.http_headers, args.http_headers)?;
         let default_voice = args.default_voice.or(file.tts.default_voice);
         let voices = file.tts.voices;
 
@@ -167,6 +183,7 @@ impl Config {
             max_audio_bytes,
             max_audio_seconds,
             tts_chunk_samples,
+            http_headers,
             default_voice,
             voices,
         })
@@ -248,6 +265,43 @@ fn validate_voices(voices: &[VoiceConfig], default_voice: Option<&str>) -> Resul
     Ok(())
 }
 
+fn build_http_headers(
+    mut headers: BTreeMap<String, String>,
+    raw_headers: Vec<String>,
+) -> Result<Vec<HttpHeaderConfig>, ConfigError> {
+    for raw_header in raw_headers {
+        let (name, value) = parse_raw_header(&raw_header)?;
+        headers.insert(name, value);
+    }
+
+    headers
+        .into_iter()
+        .map(|(name, value)| {
+            let name = name.trim().to_string();
+            if name.is_empty() {
+                return Err(ConfigError::Invalid(
+                    "http_headers contains an empty header name".to_string(),
+                ));
+            }
+            if value.is_empty() {
+                return Err(ConfigError::Invalid(format!(
+                    "http_headers.{name} must not be empty"
+                )));
+            }
+            Ok(HttpHeaderConfig { name, value })
+        })
+        .collect()
+}
+
+fn parse_raw_header(raw: &str) -> Result<(String, String), ConfigError> {
+    let Some((name, value)) = raw.split_once(':') else {
+        return Err(ConfigError::Invalid(format!(
+            "invalid http header {raw:?}; expected 'Name: value'"
+        )));
+    };
+    Ok((name.trim().to_string(), value.trim().to_string()))
+}
+
 fn default_tts_speed() -> f32 {
     1.0
 }
@@ -268,5 +322,30 @@ mod tests {
 
         let err = validate_voices(&voices, Some("b")).unwrap_err();
         assert!(err.to_string().contains("default_voice"));
+    }
+
+    #[test]
+    fn parses_arbitrary_http_headers() {
+        let headers = build_http_headers(
+            BTreeMap::from([("X-From-Config".to_string(), "one".to_string())]),
+            vec![
+                "Authorization: Bearer token".to_string(),
+                "X-Custom: two".to_string(),
+            ],
+        )
+        .unwrap();
+
+        assert!(headers.contains(&HttpHeaderConfig {
+            name: "Authorization".to_string(),
+            value: "Bearer token".to_string(),
+        }));
+        assert!(headers.contains(&HttpHeaderConfig {
+            name: "X-Custom".to_string(),
+            value: "two".to_string(),
+        }));
+        assert!(headers.contains(&HttpHeaderConfig {
+            name: "X-From-Config".to_string(),
+            value: "one".to_string(),
+        }));
     }
 }

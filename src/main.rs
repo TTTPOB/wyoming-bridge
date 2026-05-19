@@ -28,6 +28,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None
     };
 
-    serve(AppState::new(config)).await?;
+    serve(AppState::new(config)?).await?;
     Ok(())
 }

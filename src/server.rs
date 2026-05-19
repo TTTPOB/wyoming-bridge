@@ -47,16 +47,17 @@ enum HandlerError {
 }
 
 impl AppState {
-    pub fn new(config: Config) -> Self {
+    pub fn new(config: Config) -> Result<Self, SenseVoiceError> {
         let sensevoice = SenseVoiceClient::new(
             config.sensevoice_base_url.clone(),
             config.request_timeout,
             config.poll_interval,
-        );
-        Self {
+            &config.http_headers,
+        )?;
+        Ok(Self {
             config: Arc::new(config),
             sensevoice,
-        }
+        })
     }
 }
 

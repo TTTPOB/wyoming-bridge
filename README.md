@@ -19,6 +19,27 @@ The bridge keeps the HTTP API as an external sidecar and calls:
 - `POST /v1/transcribe` and `GET /v1/jobs/{id}` for STT
 - `POST /v1/tts` for TTS
 
+Arbitrary HTTP headers can be appended to every SenseVoice request in config:
+
+```toml
+[http_headers]
+Authorization = "Bearer token"
+CF-Access-Client-Id = "client-id"
+CF-Access-Client-Secret = "client-secret"
+```
+
+They can also be supplied from the command line or environment:
+
+```sh
+cargo run -- \
+  --config config.example.toml \
+  --http-header 'Authorization: Bearer token' \
+  --http-header 'X-Custom: value'
+
+SENSEVOICE_HTTP_HEADERS='Authorization: Bearer token;X-Custom: value' \
+  cargo run -- --config config.example.toml
+```
+
 TTS voices are explicit mappings from Home Assistant voice names to the HTTP API `sid` and `speed` values:
 
 ```toml

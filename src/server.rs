@@ -91,8 +91,12 @@ impl AppState {
 }
 
 fn voice_language(name: &str) -> Option<String> {
-    name.split_once('_')
-        .and_then(|(prefix, _)| prefix.chars().next().map(|language| language.to_string()))
+    let prefix = name.split_once('_')?.0;
+    match prefix.chars().next()? {
+        'z' => Some("zh".to_string()),
+        'a' | 'b' => Some("en".to_string()),
+        language => Some(language.to_string()),
+    }
 }
 
 pub async fn serve(state: AppState) -> Result<(), ServerError> {

@@ -198,7 +198,7 @@ pub fn info_event(service_name: &str, voices: &[VoiceConfig]) -> Event {
                         "installed": true,
                         "description": "SenseVoice HTTP API speech-to-text",
                         "version": env!("CARGO_PKG_VERSION"),
-                        "languages": ["auto"]
+                        "languages": ["zh", "en"]
                     }
                 ],
                 "supports_transcript_streaming": false
